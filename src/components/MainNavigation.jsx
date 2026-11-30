@@ -10,7 +10,7 @@ export default function MainNavigation() {
 
                 <div className={styles.defaultNav}>
                     <NavLink className={`${styles.navButton}`} to="/">Home</NavLink>
-                    <NavLink className={`${styles.navButton}`} to="/Courses">Course Catalog</NavLink>
+                    <NavLink className={`${styles.navButton}`} to="/courses">Course Catalog</NavLink>
                     {token && (
                         <>
                             {role == "Student" &&

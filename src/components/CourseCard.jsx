@@ -14,10 +14,12 @@ export default function CourseCard({ course, onRequestDrop }) {
       </p>
       <div className="card-bottom">
         <span>{course.instructor}</span>
-        <button className="button drop-button" onClick={() => onRequestDrop(course)}>
-          Drop course
-          <span className="sr-only">: {course.title}</span>
-        </button>
+        {onRequestDrop && (
+          <button className="button drop-button" onClick={() => onRequestDrop(course)}>
+            Drop course
+            <span className="sr-only">: {course.title}</span>
+          </button>
+        )}
       </div>
     </article>
   )
