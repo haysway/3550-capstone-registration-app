@@ -8,27 +8,7 @@ import './App.css';
 import CourseCatalog from './components/CourseCatalog.jsx';
 import CourseForm from "./pages/CourseForm.jsx";
 import InstructorDashboard from './components/InstructorDashboard.jsx';
-import { useState } from 'react';
-import StudentDashboard from './components/StudentDashboard';
-import SiteHeader from './components/SiteHeader.jsx';
-import { sampleCourses } from './data/sampleCourses';
-
-function StudentDashboardPage() {
-  const [courses, setCourses] = useState(sampleCourses);
-
-  function dropCourse(id) {
-    setCourses((current) =>
-      current.filter((course) => course.id !== id)
-    );
-  }
-
-   return (
-    <>
-      <SiteHeader studentName="Alex Student"/>
-      <StudentDashboard courses={courses} onDropCourse={dropCourse}/>
-    </>
-  );
-}
+import StudentDashboardPage from './pages/StudentDashboardPage.jsx';
 
 const router = createBrowserRouter([
   {

@@ -2,7 +2,7 @@ export default function CourseCard({ course, onRequestDrop }) {
   return (
     <article className="course-card">
       <div className="card-top">
-        <span className="category">CS</span>
+        <span className="category">{course.category}</span>
         <span>{course.schedule}</span>
       </div>
       <h3>{course.title}</h3>

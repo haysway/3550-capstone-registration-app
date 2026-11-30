@@ -26,8 +26,8 @@ export default function StudentDashboard({ courses, onDropCourse }) {
       await onDropCourse(selectedCourse.id)
       setMessage(`${selectedCourse.title} was dropped from your schedule.`)
       dialogRef.current.close()
-    } catch {
-      setError('We couldn’t drop this course. Please try again.')
+    } catch (err) {
+      setError(err.message || 'We couldn’t drop this course. Please try again.')
     } finally {
       setIsDropping(false)
     }
@@ -35,7 +35,6 @@ export default function StudentDashboard({ courses, onDropCourse }) {
 
   return <main className="dashboard">
     <DashboardHeading totalCredits={totalCredits} />
-    <p className="preview-note">Sample data preview. Changes last until you refresh. Account and catalog integration will be added later.</p>
     <p className="status-message" role="status">{message}</p>
     <RegisteredCourses courses={courses} onRequestDrop={requestDrop} />
     <WeeklySchedule courses={courses} />
