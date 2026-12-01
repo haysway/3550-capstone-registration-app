@@ -1,5 +1,5 @@
 import { redirect } from "react-router-dom";
-
+import { DATABASE_URL } from "./firebase";
 // Gets the duration of the token from local storage
 export function getTokenDuration(){
     const storedExpiration = localStorage.getItem("expiration");
@@ -45,36 +45,58 @@ export function checkAuthLoader(){
     return null;
 }
 
+// Retrieves the user's actual role from Firebase
+async function getUserRole(token) {
+    const userId = localStorage.getItem("userId");
+
+    if (!userId)
+        return null;
+
+    try {
+        const response = await fetch(
+            `${DATABASE_URL}/users/${userId}.json?auth=${token}`
+        );
+
+        if (!response.ok)
+            return null;
+
+        const userData = await response.json();
+
+        return userData?.role ?? null;
+    }
+    catch {
+        return null;
+    }
+}
+
 // Validates Instructor Authorization
-export function checkInstructorLoader() {
+export async function checkInstructorLoader() {
     const authResult = checkAuthLoader();
 
-    if (authResult) {
+    if (authResult)
         return authResult;
-    }
 
-    const role = localStorage.getItem("role");
+    const token = getAuthToken();
+    const role = await getUserRole(token);
 
-    if (role !== "Instructor") {
+    if (role !== "Instructor")
         return redirect("/");
-    }
 
     return null;
 }
 
 // Validates Student Authorization
-export function checkStudentLoader() {
+export async function checkStudentLoader() {
     const authResult = checkAuthLoader();
 
-    if (authResult) {
+    if (authResult)
         return authResult;
-    }
 
-    const role = localStorage.getItem("role");
+    const token = getAuthToken();
+    const role = await getUserRole(token);
 
-    if (role !== "Student") {
+    if (role !== "Student")
         return redirect("/");
-    }
 
     return null;
 }

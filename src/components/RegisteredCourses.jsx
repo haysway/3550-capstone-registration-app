@@ -11,6 +11,7 @@ export default function RegisteredCourses({ courses, onRequestDrop }) {
               key={course.id}
               course={course}
               onRequestDrop={onRequestDrop}
+              role = {localStorage.getItem("role")}
             />)}
         </div> : <div className="empty-state">
           <h3>Your schedule is open.</h3>
