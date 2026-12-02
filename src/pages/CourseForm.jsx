@@ -7,7 +7,16 @@ import useHttp from "../hooks/useHttp";
 export default function InstructorForm() {
     const navigate = useNavigate();
     const { courseId } = useParams();
-    const { onViewStudents, courses, students, showStudents, setShowStudents, onRemoveStudent } = useOutletContext();
+    const {
+        onViewStudents,
+        courses,
+        students,
+        showStudents,
+        setShowStudents,
+        onRemoveStudent,
+        dashboardError,
+        isDashboardLoading,
+    } = useOutletContext();
     const course = courses.find(course => course.id === courseId);
     const isEditing = !!courseId;
 
@@ -41,7 +50,7 @@ export default function InstructorForm() {
         }
 
         fetchInstructor();
-    }, [sendRequest]);
+    }, [sendRequest, userId]);
 
     // Fetch existing course when editing
     useEffect(() => {
@@ -81,7 +90,7 @@ export default function InstructorForm() {
         }
 
         fetchCourse();
-    }, [courseId, sendRequest]);
+    }, [courseId, sendRequest, userId, navigate]);
 
     // Hide student list when jumping to creating new class
     useEffect(() => {
@@ -286,7 +295,12 @@ export default function InstructorForm() {
 
                 <div className={styles.buttonContainer}>
                     {isEditing && (
-                        <button type="button" className="button" onClick={() => onViewStudents(course)}>
+                        <button
+                            type="button"
+                            className="button"
+                            disabled={!course || isDashboardLoading}
+                            onClick={() => onViewStudents(course)}
+                        >
                             View Students
                         </button>
                     )}
@@ -299,6 +313,7 @@ export default function InstructorForm() {
                     </button>
                 </div>
 
+                {dashboardError && <p role="alert" className={styles.error}>{dashboardError}</p>}
 
                 {showStudents && (
                     <div className={styles.studentsContainer}>

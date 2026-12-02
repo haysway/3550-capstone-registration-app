@@ -4,8 +4,10 @@ import { Outlet, useLocation, Link, useNavigate } from "react-router-dom";
 import CourseCard from "../components/CourseCard";
 import { DATABASE_URL } from "../utils/firebase";
 import useHttp from "../hooks/useHttp";
+import { getEnrolledStudentIds } from "../services/studentCourses.js";
 
-
+const dayOrder = ["M", "T", "W", "TH", "F"];
+const dayNames = { M: "Mon", T: "Tue", W: "Wed", TH: "Thu", F: "Fri" };
 
 export default function InstructorDashboard() {
 
@@ -24,13 +26,10 @@ export default function InstructorDashboard() {
     const [studentToRemove, setStudentToRemove] = useState(null);
     // Stores the course to be removed
     const [classToRemove, setClassToRemove] = useState(null);
+    const [reloadKey, setReloadKey] = useState(0);
 
     const navigate = useNavigate();
     const location = useLocation();
-
-    // Used to organize and format data for CourseCard
-    const dayOrder = ["M", "T", "W", "TH", "F"];
-    const dayNames = { M: 'Mon', T: 'Tue', W: 'Wed', TH: 'Thu', F: 'Fri' }
 
     // Stores if the Instructor is using the Course Form
     const isEditing = location.pathname.startsWith("/instructor/edit") || location.pathname === "/instructor/new";
@@ -48,26 +47,36 @@ export default function InstructorDashboard() {
     }
 
     async function confirmRemoveStudent() {
+        if (!studentToRemove) return;
         const { studentId, courseId } = studentToRemove;
 
         const course = courses.find(c => c.id === courseId);
-        const updatedStudents = (course.students || []).filter(id => id !== studentId);
+        if (!course) return;
+        const currentStudents = course.students || [];
+        const updatedStudents = currentStudents.filter(id => id !== studentId);
+        const currentOccupiedSeats = Math.max(Number(course.occupiedSeats) || 0, currentStudents.length);
+        const updatedOccupiedSeats = updatedStudents.length < currentStudents.length
+            ? Math.max(updatedStudents.length, currentOccupiedSeats - 1)
+            : currentOccupiedSeats;
 
         await sendRequest(`${DATABASE_URL}/courses/${courseId}.json?auth=${token}`,
             {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
-                body: { students: updatedStudents }
+                body: { students: updatedStudents, occupiedSeats: updatedOccupiedSeats }
             },
             () => {
                 setStudents(prev => prev.filter(student => student.id !== studentId));
-                setCourses(prev => prev.map(course => course.id === courseId ? { ...course, students: updatedStudents } : course));
+                setCourses(prev => prev.map(course => course.id === courseId
+                    ? { ...course, students: updatedStudents, occupiedSeats: updatedOccupiedSeats }
+                    : course));
                 setStudentToRemove(null);
             });
     }
 
     // Show students in course
     async function onViewStudents(course) {
+        if (!course) return;
 
         // If already showing students, close the list
         if (showStudents) {
@@ -90,7 +99,7 @@ export default function InstructorDashboard() {
                             firstName: student.firstName,
                             lastName: student.lastName
                         };
-                    })
+                    }).filter(Boolean);
 
                 setStudents(loadedStudents);
                 setShowStudents(true);
@@ -124,12 +133,12 @@ export default function InstructorDashboard() {
                 {},
                 (data) => {
                     // Convert Firebase data into an array
-                    const loadedCourses = data
-                        ? Object.entries(data).map(([id, course]) => ({
+                    const loadedCourses = Object.entries(data || {})
+                        .filter(([, course]) => course && typeof course === "object")
+                        .map(([id, course]) => ({
                             id,
                             ...course
-                        }))
-                        : [];
+                        }));
 
                     // Filter courses belonging to this instructor
                     const filteredCourses = loadedCourses.filter(course => course.instructorID === instructorId);
@@ -147,7 +156,7 @@ export default function InstructorDashboard() {
                             .map(day => dayNames[day] || day)
                             .join("/")} ${course.startTime || ""}–${course.endTime || ""}`.trim(),
                         credits: Number(course.credits) || 0,
-                        students: course.students ? Object.keys(course.students) : []
+                        students: getEnrolledStudentIds(course.students)
                     }));
 
                     setCourses(formattedCourses);
@@ -158,7 +167,7 @@ export default function InstructorDashboard() {
         if (instructorId && token)
             fetchCourses();
 
-    }, [instructorId, token, sendRequest, location.pathname]);
+    }, [instructorId, token, sendRequest, location.pathname, reloadKey]);
 
     return (
         <main className="dashboard">
@@ -167,19 +176,29 @@ export default function InstructorDashboard() {
                 <p>Browse, search, and manage your published classes</p>
             </header>
 
-            <Outlet context={{ onViewStudents, courses, students, showStudents, setShowStudents, onRemoveStudent }} />
+            <Outlet context={{
+                onViewStudents,
+                courses,
+                students,
+                showStudents,
+                setShowStudents,
+                onRemoveStudent,
+                dashboardError: error,
+                isDashboardLoading: isLoading,
+            }} />
 
             {classToRemove && (
                 <div className="modal-overlay">
-                    <div className="confirm-modal">
-                        <h2>Delete Course?</h2>
+                    <div className="confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="delete-course-title">
+                        <h2 id="delete-course-title">Delete Course?</h2>
                         <p>Are you sure you want to delete {classToRemove.title}?</p>
+                        {error && <p role="alert" className="error-message">{error}</p>}
 
-                        <button className="button" onClick={() => setClassToRemove(null)}>
+                        <button className="button" disabled={isLoading} onClick={() => setClassToRemove(null)}>
                             Cancel
                         </button>
 
-                        <button className="button drop-button" onClick={confirmDeleteCourse}>
+                        <button className="button drop-button" disabled={isLoading} onClick={confirmDeleteCourse}>
                             Delete
                         </button>
                     </div>
@@ -188,15 +207,16 @@ export default function InstructorDashboard() {
 
             {studentToRemove && (
                 <div className="modal-overlay">
-                    <div className="confirm-modal">
-                        <h2>Remove Student?</h2>
+                    <div className="confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="remove-student-title">
+                        <h2 id="remove-student-title">Remove Student?</h2>
                         <p>Are you sure you want to remove this student from the course?</p>
+                        {error && <p role="alert" className="error-message">{error}</p>}
 
-                        <button className="button" onClick={() => setStudentToRemove(null)}>
+                        <button className="button" disabled={isLoading} onClick={() => setStudentToRemove(null)}>
                             Cancel
                         </button>
 
-                        <button className="button drop-button" onClick={confirmRemoveStudent}>
+                        <button className="button drop-button" disabled={isLoading} onClick={confirmRemoveStudent}>
                             Remove
                         </button>
                     </div>
@@ -211,10 +231,18 @@ export default function InstructorDashboard() {
                     </Link>
 
                     <h2>My Courses</h2>
-                    {isLoading ? ( <p>Loading courses...</p> ) 
-                    : courses.length === 0 ? ( <p>You haven't published any courses yet.</p> )
-                    : error ? ( <p>{error}</p> ) 
-                    : (
+                    {isLoading ? (
+                        <p role="status">Loading courses...</p>
+                    ) : error ? (
+                        <div>
+                            <p role="alert" className="error-message">{error}</p>
+                            <button className="button" onClick={() => setReloadKey(key => key + 1)}>
+                                Try again
+                            </button>
+                        </div>
+                    ) : courses.length === 0 ? (
+                        <p>You haven't published any courses yet.</p>
+                    ) : (
                         <div className="course-grid">
                             {courses.map(course => (
                                 <CourseCard

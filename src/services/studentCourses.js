@@ -6,10 +6,18 @@ const dayNames = { M: 'Mon', T: 'Tue', W: 'Wed', TH: 'Thu', F: 'Fri' }
 // Enrollment contract: students is a list of Firebase Auth user IDs.
 // A UID-keyed map ({ uid: true }) is also accepted.
 export function isEnrolled(students, userId) {
-  if (!students) return false
-  return Object.entries(students).some(([key, value]) =>
-    value === userId || (key === userId && value === true),
-  )
+  return getEnrolledStudentIds(students).includes(userId)
+}
+
+export function getEnrolledStudentIds(students) {
+  if (Array.isArray(students)) {
+    return students.filter((userId) => typeof userId === 'string' && userId)
+  }
+  if (!students || typeof students !== 'object') return []
+  return Object.entries(students).flatMap(([key, value]) => {
+    if (value === true) return [key]
+    return typeof value === 'string' && value ? [value] : []
+  })
 }
 
 export function toDashboardCourse(id, course) {

@@ -186,6 +186,11 @@ h2 {
     justify-content: space-between;
     gap: 12px;
     font-size: 14px;
+    flex-wrap: wrap;
+}
+
+.card-bottom p {
+    margin: 0;
 }
 
 /* Buttons */
