@@ -6,7 +6,7 @@ import AuthenticationPage from './pages/AuthenticationPage.jsx';
 import { authenticationAction } from './pages/authenticationAction.js';
 import {action as logoutAction} from "./pages/Logout.jsx";
 import './App.css';
-import CourseCatalog from './components/CourseCatalog.jsx';
+import CourseCatalog from './pages/CourseCatalog.jsx';
 import CourseForm from "./pages/CourseForm.jsx";
 import InstructorDashboard from './components/InstructorDashboard.jsx';
 import StudentDashboardPage from './pages/StudentDashboardPage.jsx';
