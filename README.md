@@ -43,3 +43,33 @@ implemented, so an account with no existing enrollments shows the empty state.
 AI assistance: OpenAI Codex assisted with the student dashboard Firebase service,
 custom hook, page integration, and automated tests. Review and supplement this
 acknowledgment as required by the course AI citation policy.
+
+
+## Course registration
+
+The catalog now loads Firebase courses and opens a confirmation dialog for student
+registration. Guests can browse (when public reads are allowed by Firebase rules)
+and follow the login link; instructors do not receive a registration button.
+Confirmation verifies the saved profile is a Student and checks the latest roster,
+capacity, and registered course times. A shared day with intersecting time ranges
+is a conflict; a class ending exactly when another begins is allowed. Missing or
+invalid meeting times block registration until the course is corrected.
+
+Registration uses a conditional PUT at `/courses` so both capacity and conflicts
+across different courses are checked against one catalog version. A concurrent
+change triggers a fresh check, with at most three attempts. This is appropriate
+for the small project catalog; larger applications should move enrollment to a
+server transaction. Firebase rules must authorize and validate this update at the
+catalog level while preventing changes to other students or course metadata.
+Do not grant unrestricted catalog writes to make registration work. Rules are
+managed outside this repository and have not been changed or verified here.
+
+Manual verification: sign in as a Student, register from the catalog, then open
+My Courses and refresh to confirm persistence. Try registering for an overlapping
+course, a full course, and an already registered course. Verify adjacent meeting
+times and different meeting days are allowed. Verify an Instructor cannot register.
+Automated mocked request tests run with `npm test`; live Firebase verification
+requires a signed-in account and courses with valid meeting times.
+
+OpenAI Codex also assisted with the registration dialog, catalog integration,
+registration hook/service, schedule checks, and automated request tests.
