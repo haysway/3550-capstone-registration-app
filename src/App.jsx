@@ -2,7 +2,8 @@ import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import {tokenLoader, checkInstructorLoader, checkStudentLoader} from "./utils/auth-utils.js"
 import RootLayout from './pages/RootLayout';
 import HomePage from './pages/HomePage.jsx';
-import AuthenticationPage, {action as authenticationAction} from './pages/AuthenticationPage.jsx';
+import AuthenticationPage from './pages/AuthenticationPage.jsx';
+import { authenticationAction } from './pages/authenticationAction.js';
 import {action as logoutAction} from "./pages/Logout.jsx";
 import './App.css';
 import CourseCatalog from './pages/CourseCatalog.jsx';

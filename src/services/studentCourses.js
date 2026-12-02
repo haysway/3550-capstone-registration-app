@@ -1,14 +1,23 @@
 import { DATABASE_URL } from '../utils/firebase.js'
 
+const dayOrder = ["M", "T", "W", "TH", "F"];
 const dayNames = { M: 'Mon', T: 'Tue', W: 'Wed', TH: 'Thu', F: 'Fri' }
 
 // Enrollment contract: students is a list of Firebase Auth user IDs.
 // A UID-keyed map ({ uid: true }) is also accepted.
 export function isEnrolled(students, userId) {
-  if (!students) return false
-  return Object.entries(students).some(([key, value]) =>
-    value === userId || (key === userId && value === true),
-  )
+  return getEnrolledStudentIds(students).includes(userId)
+}
+
+export function getEnrolledStudentIds(students) {
+  if (Array.isArray(students)) {
+    return students.filter((userId) => typeof userId === 'string' && userId)
+  }
+  if (!students || typeof students !== 'object') return []
+  return Object.entries(students).flatMap(([key, value]) => {
+    if (value === true) return [key]
+    return typeof value === 'string' && value ? [value] : []
+  })
 }
 
 export function toDashboardCourse(id, course) {
@@ -18,7 +27,7 @@ export function toDashboardCourse(id, course) {
     category: course.department || 'Course',
     code: [course.department, course.number].filter(Boolean).join('-'),
     room: course.location || 'Not assigned',
-    schedule: `${(course.days || []).map((day) => dayNames[day] || day).join('/')} ${course.startTime || ''}–${course.endTime || ''}`.trim(),
+    schedule: `${(course.days || []).sort((a, b) => dayOrder.indexOf(a) - dayOrder.indexOf(b)).map((day) => dayNames[day] || day).join('/')} ${course.startTime || ''}–${course.endTime || ''}`.trim(),
     credits: Number(course.credits) || 0,
   }
 }
