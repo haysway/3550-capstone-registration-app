@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams, useOutletContext } from "react-router-dom";
 import { DATABASE_URL } from "../utils/firebase";
 import { useState, useEffect } from "react";
 import styles from "./CourseForm.module.css"
@@ -6,6 +6,19 @@ import useHttp from "../hooks/useHttp";
 
 export default function InstructorForm() {
     const navigate = useNavigate();
+    const { courseId } = useParams();
+    const {
+        onViewStudents,
+        courses,
+        students,
+        showStudents,
+        setShowStudents,
+        onRemoveStudent,
+        dashboardError,
+        isDashboardLoading,
+    } = useOutletContext();
+    const course = courses.find(course => course.id === courseId);
+    const isEditing = !!courseId;
 
     //useHTTP hook
     const { isLoading, error, sendRequest } = useHttp();
@@ -31,13 +44,58 @@ export default function InstructorForm() {
         async function fetchInstructor() {
             const token = localStorage.getItem("token");
 
-            await sendRequest( `${DATABASE_URL}/users/${userId}.json?auth=${token}`, {},
-                (userData) => { setInstructor(`${userData.firstName} ${userData.lastName}`)}
+            await sendRequest(`${DATABASE_URL}/users/${userId}.json?auth=${token}`, {},
+                (userData) => { setInstructor(`${userData.firstName} ${userData.lastName}`) }
             );
         }
 
         fetchInstructor();
-    }, [sendRequest]);
+    }, [sendRequest, userId]);
+
+    // Fetch existing course when editing
+    useEffect(() => {
+        if (!courseId) 
+            return;
+
+        async function fetchCourse() {
+            const token = localStorage.getItem("token");
+
+            await sendRequest(
+                `${DATABASE_URL}/courses/${courseId}.json?auth=${token}`,
+                {},
+                (courseData) => {
+                    if (!courseData) {
+                        navigate("/instructor");
+                        return;
+                    }
+
+                    // Make sure this instructor owns the course
+                    if (courseData.instructorID !== userId) {
+                        navigate("/instructor");
+                        return;
+                    }
+
+                    setTitle(courseData.title || "");
+                    setDepartment(courseData.department || "");
+                    setNumber(courseData.number || "");
+                    setDays(courseData.days || []);
+                    setStartTime(courseData.startTime || "");
+                    setEndTime(courseData.endTime || "");
+                    setLocation(courseData.location || "");
+                    setSeats(String(courseData.seats ?? ""));
+                    setCredits(String(courseData.credits ?? ""));
+                    setDescription(courseData.description || "");
+                }
+            );
+        }
+
+        fetchCourse();
+    }, [courseId, sendRequest, userId, navigate]);
+
+    // Hide student list when jumping to creating new class
+    useEffect(() => {
+        setShowStudents(false);
+    }, [courseId, setShowStudents]);
 
     // Update days
     function handleDayChange(day) {
@@ -53,7 +111,6 @@ export default function InstructorForm() {
 
         const token = localStorage.getItem("token");
 
-        // Save course data into object
         const courseData = {
             instructorID: userId,
             title,
@@ -64,25 +121,31 @@ export default function InstructorForm() {
             endTime,
             instructor,
             location,
-            occupiedSeats: 0,
             seats: Number(seats),
             credits: Number(credits),
             description,
-            students: [],
         };
 
-        console.log("Course being submitted:", courseData);
+        if (!isEditing) {
+            courseData.occupiedSeats = 0;
+            courseData.students = [];
+        }
 
-        // useHttp hook callball and navigate to courses
-        await sendRequest(`${DATABASE_URL}/courses.json?auth=${token}`,
+        const url = isEditing
+            ? `${DATABASE_URL}/courses/${courseId}.json?auth=${token}` // PATCH
+            : `${DATABASE_URL}/courses.json?auth=${token}`; // POST
+
+        await sendRequest(
+            url,
             {
-                method: "POST",
+                method: isEditing ? "PATCH" : "POST",
                 headers: {
                     "Content-Type": "application/json",
                 },
                 body: courseData,
             },
             () => {
+                setShowStudents(false);
                 navigate("/instructor");
             }
         );
@@ -92,16 +155,17 @@ export default function InstructorForm() {
     return (
         <form onSubmit={handleSubmit} className={styles.formContainer}>
 
-            <div className={styles.formHeader}>
-                <h2>[ Add New Course ]</h2>
-                <p>[ Fill out the details below to publish a new course to the catalog ]</p>
-            </div>
+            <h2>{isEditing ? "[ Edit Course ]" : "[ Add New Course ]"}</h2>
+
+            <p> {isEditing ? "[ Update the details of your existing course ]" 
+                : "[ Fill out the details below to publish a new course to the catalog ]"}
+            </p>
 
             {error && <p className="error">{error}</p>}
 
             <div className={styles.formControl}>
                 <div className={styles.formGrid}>
-                    
+
                     <div className={`${styles.formField} ${styles.titleInput}`}>
                         <label>[Course Title]</label>
                         <input
@@ -230,15 +294,54 @@ export default function InstructorForm() {
                 />
 
                 <div className={styles.buttonContainer}>
-                    <button type="button" className={styles.cancelButton} onClick={() => navigate("/instructor")}>
+                    {isEditing && (
+                        <button
+                            type="button"
+                            className="button"
+                            disabled={!course || isDashboardLoading}
+                            onClick={() => onViewStudents(course)}
+                        >
+                            View Students
+                        </button>
+                    )}
+                    <button type="button" className={styles.cancelButton} onClick={() => { setShowStudents(false); navigate("/instructor"); }}>
                         Cancel
                     </button>
-
                     <button type="submit" className={styles.publishButton} disabled={isLoading}>
-                        {isLoading ? "Publishing Course..." : "Publish Course"}
+                        {isLoading ? (isEditing ? "Saving Changes..." : "Publishing Course...")
+                        : (isEditing ? "Save Changes" : "Publish Course")}
                     </button>
                 </div>
-                
+
+                {dashboardError && <p role="alert" className={styles.error}>{dashboardError}</p>}
+
+                {showStudents && (
+                    <div className={styles.studentsContainer}>
+                        <div className={styles.studentsHeader}>
+                            <h3>Enrolled Students</h3>
+                            <span className={styles.studentCount}>{students.length}</span>
+                        </div>
+
+                        {students.length === 0 ? (
+                            <p className={styles.noStudents}>
+                                No students are currently enrolled.
+                            </p>
+                        ) : (
+                            <ul className={styles.studentsList}>
+                                {students.map(student => (
+                                    <li key={student.id} className={styles.studentItem}>
+                                        {student.firstName} {student.lastName}
+                                        <button type="button" className="button drop-button" onClick={() => onRemoveStudent(student.id, courseId)}>
+                                            Remove Student
+                                        </button>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </div>
+                )}
+
+
             </div>
         </form>
     );

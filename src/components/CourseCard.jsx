@@ -1,4 +1,4 @@
-export default function CourseCard({ course, onRequestDrop }) {
+export default function CourseCard({ course, onRequestDrop, role, onEditCourse, onDeleteCourse}) {
   return (
     <article className="course-card">
       <div className="card-top">
@@ -12,13 +12,29 @@ export default function CourseCard({ course, onRequestDrop }) {
       <p className="description">
         {course.description}
       </p>
-      <div className="card-bottom">
-        <span>{course.instructor}</span>
-        <button className="button drop-button" onClick={() => onRequestDrop(course)}>
-          Drop course
-          <span className="sr-only">: {course.title}</span>
+      {role === "Student" && (<>
+        <div className="card-bottom">
+          <span>{course.instructor}</span>
+          <button type="button" className="button drop-button" onClick={() => onRequestDrop(course)}>
+            Drop course
+            <span className="sr-only">: {course.title}</span>
+          </button>
+        </div>
+      </>)}
+      {role === "Instructor" && (<>
+        <div className="card-bottom">
+          <p>Enrolled Students: {course.students.length}</p>
+          <p>Seats: {course.occupiedSeats}/{course.seats}</p>
+        <button type="button" className="button" onClick={() => onEditCourse(course)}>
+            Edit Course
         </button>
-      </div>
+        <button type="button" className="button drop-button" onClick={() => onDeleteCourse(course)}>
+            Delete Course
+        </button>
+
+        </div>
+      </>)}
+
     </article>
   )
 }

@@ -1,6 +1,6 @@
 import { afterEach, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { dropStudentCourse, isEnrolled, loadStudentDashboard } from './studentCourses.js'
+import { dropStudentCourse, getEnrolledStudentIds, isEnrolled, loadStudentDashboard } from './studentCourses.js'
 
 const originalFetch = globalThis.fetch
 const session = { userId: 'student-1', token: 'test-token' }
@@ -86,6 +86,8 @@ test('a repeated drop does not decrement seats twice', async () => {
 
 test('supports Firebase sparse lists and UID-keyed enrollment maps', async () => {
   assert.equal(isEnrolled({ 2: 'student-1' }, 'student-1'), true)
+  assert.deepEqual(getEnrolledStudentIds(['student-1', 'student-2']), ['student-1', 'student-2'])
+  assert.deepEqual(getEnrolledStudentIds({ 'student-1': true, 'student-2': false }), ['student-1'])
   globalThis.fetch = async (url, options) => {
     if (options.method === 'PUT') {
       assert.deepEqual(JSON.parse(options.body).students, { 'student-2': true })
