@@ -1,4 +1,4 @@
-export default function CourseCard({ course, onRequestDrop }) {
+export default function CourseCard({ course, onRequestDrop, action }) {
   return (
     <article className="course-card">
       <div className="card-top">
@@ -13,13 +13,16 @@ export default function CourseCard({ course, onRequestDrop }) {
         {course.description}
       </p>
       <div className="card-bottom">
-        <span>{course.instructor}</span>
-        {onRequestDrop && (
+        <span>
+          {course.instructor}
+          {course.availableSeats !== undefined && ` · ${course.availableSeats} seats available`}
+        </span>
+        {action || (onRequestDrop && (
           <button className="button drop-button" onClick={() => onRequestDrop(course)}>
             Drop course
             <span className="sr-only">: {course.title}</span>
           </button>
-        )}
+        ))}
       </div>
     </article>
   )

@@ -24,7 +24,8 @@ export function toDashboardCourse(id, course) {
 }
 
 function databaseUrl(path, token) {
-  return `${DATABASE_URL.replace(/\/$/, '')}/${path}.json?auth=${encodeURIComponent(token)}`
+  const url = `${DATABASE_URL.replace(/\/$/, '')}/${path}.json`
+  return token ? `${url}?auth=${encodeURIComponent(token)}` : url
 }
 
 async function checkedFetch(url, options) {
@@ -83,4 +84,77 @@ export async function dropStudentCourse({ courseId, userId, token }) {
     return
   }
   throw new Error('This course is being updated. Please try dropping it again.')
+}
+
+export async function loadCourseCatalog({ token = '', signal } = {}) {
+  const response = await checkedFetch(databaseUrl('courses', token), { signal })
+  const courses = await response.json()
+  return Object.entries(courses || {}).filter(([, course]) => course)
+    .map(([id, course]) => toDashboardCourse(id, course))
+}
+
+function timeMinutes(value) {
+  if (!/^\d{2}:\d{2}$/.test(value || '')) return null
+  const [hours, minutes] = value.split(':').map(Number)
+  return hours < 24 && minutes < 60 ? hours * 60 + minutes : null
+}
+
+function validSchedule(course) {
+  const start = timeMinutes(course.startTime)
+  const end = timeMinutes(course.endTime)
+  return Array.isArray(course.days) && course.days.length > 0 &&
+    course.days.every((day) => Object.hasOwn(dayNames, day)) &&
+    start !== null && end !== null && start < end
+}
+
+export function findScheduleConflict(course, registeredCourses) {
+  if (!validSchedule(course) || registeredCourses.some((item) => !validSchedule(item))) {
+    throw new Error('A course has missing or invalid meeting times. Please contact the instructor before registering.')
+  }
+  return registeredCourses.find((registered) =>
+    course.days.some((day) => registered.days.includes(day)) &&
+    timeMinutes(course.startTime) < timeMinutes(registered.endTime) &&
+    timeMinutes(registered.startTime) < timeMinutes(course.endTime),
+  )
+}
+
+export async function registerStudentCourse({ courseId, userId, token }) {
+  if (!userId || !token || token === 'EXPIRED') throw new Error('Please log in as a student to register.')
+  const profileResponse = await checkedFetch(databaseUrl(`users/${userId}`, token))
+  const profile = await profileResponse.json()
+  if (profile?.role !== 'Student') throw new Error('Only students can register for courses.')
+
+  // A conditional write on the catalog also protects against two simultaneous
+  // registrations for different, overlapping courses by the same student.
+  const url = databaseUrl('courses', token)
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const response = await checkedFetch(url, { headers: { 'X-Firebase-ETag': 'true' } })
+    const courses = await response.json()
+    const course = courses?.[courseId]
+    if (!course) throw new Error('This course is no longer available.')
+    if (isEnrolled(course.students, userId)) throw new Error('You are already registered for this course.')
+    const rosterCount = Object.values(course.students || {}).filter(Boolean).length
+    const occupiedSeats = Math.max(Number(course.occupiedSeats) || 0, rosterCount)
+    if (!Number.isFinite(Number(course.seats)) || occupiedSeats >= Number(course.seats)) {
+      throw new Error('This course is full.')
+    }
+    const registeredCourses = Object.values(courses).filter((item) => item && isEnrolled(item.students, userId))
+    const conflict = findScheduleConflict(course, registeredCourses)
+    if (conflict) throw new Error(`Schedule conflict with ${conflict.title}. Choose a different meeting time.`)
+    const students = Array.isArray(course.students) || !course.students
+      ? [...(course.students || []).filter(Boolean), userId]
+      : { ...course.students, [userId]: true }
+    const updatedCourse = { ...course, students, occupiedSeats: occupiedSeats + 1 }
+    const etag = response.headers.get('ETag')
+    if (!etag) throw new Error('Could not safely register. Please try again.')
+    const saved = await fetch(url, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'if-match': etag },
+      body: JSON.stringify({ ...courses, [courseId]: updatedCourse }),
+    })
+    if (saved.status === 412) continue
+    if (!saved.ok) throw new Error('Could not save registration. Please try again or check Firebase permissions.')
+    return toDashboardCourse(courseId, updatedCourse)
+  }
+  throw new Error('The catalog is being updated. Please try registering again.')
 }

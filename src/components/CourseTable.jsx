@@ -1,6 +1,6 @@
 import styles from "./CourseTable.module.css";
 
-export default function CourseTable({ courses }) {
+export default function CourseTable({ courses, renderAction }) {
     return (
         <div className={styles.tableWrapper}>
             <table className={styles.courseTable}>
@@ -14,6 +14,7 @@ export default function CourseTable({ courses }) {
                         <th scope="col">Location</th>
                         <th scope="col">Credits</th>
                         <th scope="col">Seats available</th>
+                        <th scope="col">Registration</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -28,12 +29,8 @@ export default function CourseTable({ courses }) {
                             <td>{course.schedule || "—"}</td>
                             <td>{course.location || "—"}</td>
                             <td>{course.credits}</td>
-                            <td>
-                                {Math.max(
-                                    0,
-                                    (Number(course.seats) || 0) - (Number(course.occupiedSeats) || 0)
-                                )}
-                            </td>
+                            <td>{course.availableSeats}</td>
+                            <td>{renderAction(course)}</td>
                         </tr>
                     ))}
                 </tbody>
