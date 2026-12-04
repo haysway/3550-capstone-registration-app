@@ -10,11 +10,13 @@ import CourseCatalog from './pages/CourseCatalog.jsx';
 import CourseForm from "./pages/CourseForm.jsx";
 import InstructorDashboard from './components/InstructorDashboard.jsx';
 import StudentDashboardPage from './pages/StudentDashboardPage.jsx';
+import ErrorPage from './pages/ErrorPage';
 
 const router = createBrowserRouter([
   {
     path: "/",
     element: <RootLayout />,
+    errorElement: <ErrorPage/>,
     id: "root",
     loader: tokenLoader,
     children: [

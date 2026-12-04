@@ -32,9 +32,11 @@ export default function InstructorForm() {
     const [startTime, setStartTime] = useState("");
     const [endTime, setEndTime] = useState("");
     const [description, setDescription] = useState("");
-    const [location, setLocation] = useState("")
-    const [seats, setSeats] = useState("")
+    const [location, setLocation] = useState("");
+    const [seats, setSeats] = useState("");
     const [credits, setCredits] = useState("");
+    const [enrolledStudentCount, setEnrolledStudentCount] = useState(0);
+    const [seatError, setSeatError] = useState("");
 
     // Use Instructor Name
     const [instructor, setInstructor] = useState("");
@@ -74,6 +76,9 @@ export default function InstructorForm() {
                         navigate("/instructor");
                         return;
                     }
+
+                    // Make sure instructor can't set class size smaller than current students
+                    setEnrolledStudentCount(Number(courseData.occupiedSeats) || 0);
 
                     setTitle(courseData.title || "");
                     setDepartment(courseData.department || "");
@@ -167,8 +172,9 @@ export default function InstructorForm() {
                 <div className={styles.formGrid}>
 
                     <div className={`${styles.formField} ${styles.titleInput}`}>
-                        <label>[Course Title]</label>
+                        <label htmlFor="Title">[Course Title]</label>
                         <input
+                            id="Title"
                             type="text"
                             placeholder="Intro to ..."
                             value={title}
@@ -178,8 +184,9 @@ export default function InstructorForm() {
                     </div>
 
                     <div className={styles.formField}>
-                        <label>[Department]</label>
+                        <label htmlFor="Department">[Department]</label>
                         <input
+                            id="Department"
                             type="text"
                             placeholder="CS/MATH/ENGL/ENG"
                             value={department}
@@ -189,8 +196,9 @@ export default function InstructorForm() {
                     </div>
 
                     <div className={styles.formField}>
-                        <label>[Course Number]</label>
+                        <label htmlFor="Number">[Course Number]</label>
                         <input
+                            id="Number"
                             type="number"
                             placeholder="2420/3230/1010"
                             value={number}
@@ -200,8 +208,9 @@ export default function InstructorForm() {
                     </div>
 
                     <div className={styles.formField}>
-                        <label>[Start Time]</label>
+                        <label htmlFor="StartTime">[Start Time]</label>
                         <input
+                            id="StartTime"
                             type="time"
                             value={startTime}
                             onChange={(e) => setStartTime(e.target.value)}
@@ -210,8 +219,9 @@ export default function InstructorForm() {
                     </div>
 
                     <div className={styles.formField}>
-                        <label>[End Time]</label>
+                        <label htmlFor="EndTime">[End Time]</label>
                         <input
+                            id="EndTime"
                             type="time"
                             value={endTime}
                             onChange={(e) => setEndTime(e.target.value)}
@@ -220,8 +230,9 @@ export default function InstructorForm() {
                     </div>
 
                     <div className={styles.formField}>
-                        <label>[Location]</label>
+                        <label htmlFor="Location">[Location]</label>
                         <input
+                            id="Location"
                             type="text"
                             placeholder="Norda R304"
                             value={location}
@@ -231,19 +242,26 @@ export default function InstructorForm() {
                     </div>
 
                     <div className={styles.formField}>
-                        <label>[Available Seats]</label>
+                        <label htmlFor="Seats">[Available Seats]</label>
                         <input
+                            id="Seats"
                             type="number"
-                            min="1"
+                            min= {isEditing ? enrolledStudentCount : 1}
                             placeholder="1-300"
                             value={seats}
-                            onChange={(e) => setSeats(e.target.value)}
+                            onChange={(e) => {
+                                setSeats(e.target.value);
+                                setSeatError("");}
+                            }
                             required
                         />
+                        {seatError && <p className="error">{seatError}</p>}
                     </div>
+
                     <div className={styles.formField}>
-                        <label>[Credits]</label>
+                        <label htmlFor="Credits">[Credits]</label>
                         <input
+                            id="Credits"
                             type="number"
                             min="1"
                             placeholder="0-4"
@@ -266,6 +284,7 @@ export default function InstructorForm() {
                         ].map((day) => (
                             <label key={day.value}>
                                 <input
+                                    id={day.value}
                                     type="checkbox"
                                     checked={days.includes(day.value)}
                                     onChange={() => handleDayChange(day.value)}
@@ -277,8 +296,9 @@ export default function InstructorForm() {
                 </div>
 
                 <div className={styles.formField}>
-                    <label>[Description]</label>
+                    <label htmlFor="Description">[Description]</label>
                     <textarea
+                        id="Description"
                         placeholder="Provide a detailed description of the course syllabus..."
                         value={description}
                         onChange={(e) => setDescription(e.target.value)}
