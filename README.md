@@ -73,3 +73,28 @@ requires a signed-in account and courses with valid meeting times.
 
 OpenAI Codex also assisted with the registration dialog, catalog integration,
 registration hook/service, schedule checks, and automated request tests.
+
+
+## UI component tests
+
+Following the Product Tester examples, Vitest and React Testing Library render
+real components and use user-event for clicks. `src/test/mockFirebase.js` replaces
+`fetch` with mock API responses. The actual registration/drop hooks and Firebase
+service code still run, but no network requests reach Firebase.
+
+The catalog tests cover confirmation, cancellation, pending buttons, saved
+registration/seat display, conflict feedback, failed saves and retry, full or
+already registered courses, guest/instructor controls, and failed catalog loads.
+The student dashboard tests cover loading, drop confirmation/cancellation,
+pending saves, saved removal from cards and schedule, updated counts/credits,
+empty state, failed drops with retry, and failed dashboard loads with retry.
+
+- `npm test`: run service tests and UI tests once.
+- `npm run test:ui`: run just the UI tests once.
+- `npm run test:ui:watch`: rerun UI tests while editing.
+- `npm run test:services`: run the original request/schedule tests.
+
+The jsdom setup supplies native dialog open/close methods because jsdom does not
+implement them. These tests check visible dialog states and interactions; actual
+browser focus trapping and live Firebase rules are covered by manual testing.
+OpenAI Codex assisted with the UI test setup, mock API helper, and test cases.
