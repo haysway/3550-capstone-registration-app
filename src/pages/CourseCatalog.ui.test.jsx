@@ -106,4 +106,52 @@ describe('course registration UI with mocked Firebase requests', () => {
     await user.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByRole('button', { name: `Register: ${course.title}` })).toBeInTheDocument()
   })
+
+  test('filters courses by department and submitted title', async () => {
+    api.database.courses.math = {
+      ...course,
+      id: 'math-2050',
+      title: 'Discrete Mathematics',
+      code: 'MATH-2050',
+      department: 'MATH',
+      category: 'MATH',
+    }
+    const user = renderCatalog()
+    await screen.findByRole('heading', { name: course.title })
+
+    const departmentSelect = screen.getByRole('combobox', { name: 'Department' })
+    await user.selectOptions(departmentSelect, 'MATH')
+    expect(screen.getByRole('heading', { name: 'Discrete Mathematics' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: course.title })).not.toBeInTheDocument()
+    expect(screen.getByText('1 course')).toBeInTheDocument()
+
+    await user.selectOptions(departmentSelect, '')
+    const titleSearch = screen.getByRole('searchbox', { name: 'Search by course title' })
+    await user.type(titleSearch, 'client side')
+    await user.click(screen.getByRole('button', { name: 'Search' }))
+    expect(screen.getByRole('heading', { name: course.title })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Discrete Mathematics' })).not.toBeInTheDocument()
+  })
+
+  test('switches between course cards and the course table', async () => {
+    const user = renderCatalog()
+    await screen.findByRole('heading', { name: course.title })
+
+    const cardsButton = screen.getByRole('button', { name: 'Cards' })
+    const tableButton = screen.getByRole('button', { name: 'Table' })
+    expect(cardsButton).toHaveAttribute('aria-pressed', 'true')
+    expect(tableButton).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+
+    await user.click(tableButton)
+    expect(tableButton).toHaveAttribute('aria-pressed', 'true')
+    expect(cardsButton).toHaveAttribute('aria-pressed', 'false')
+    expect(within(screen.getByRole('table')).getByRole('row', { name: new RegExp(course.title) })).toBeInTheDocument()
+
+    await user.click(cardsButton)
+    expect(cardsButton).toHaveAttribute('aria-pressed', 'true')
+    expect(tableButton).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: course.title })).toBeInTheDocument()
+  })
 })
